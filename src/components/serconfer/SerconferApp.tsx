@@ -80,7 +80,7 @@ const ALL_STATUSES = ['Aguardando Aprovação', 'Aprovado', 'Emitido NFe', 'Canc
 const CompanyTag = ({ companies, companyId }) => {
   const c = (companies || []).find(x => x.id === companyId);
   if (!c) return null;
-  return <span title={c.name} className="ml-2 inline-block align-middle px-1.5 py-0.5 rounded-md bg-red-50 border border-red-200 text-[10px] font-bold tracking-wide text-[#9B2C2C] uppercase">{c.shortName}</span>;
+  return <span title={c.name} className="block w-fit mt-1 px-1.5 py-0.5 rounded-md bg-red-50 border border-red-200 text-[10px] font-bold tracking-wide text-[#9B2C2C] uppercase">{c.shortName}</span>;
 };
 
 const DEFAULT_RESPONSIBILITIES = [
