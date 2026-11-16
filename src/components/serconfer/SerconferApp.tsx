@@ -748,7 +748,7 @@ function App() {
               onViewQuote={(id) => setViewingQuoteId(id)}
               onNavigate={(tab) => setActiveTab(tab)}
             />
-          ) : activeTab === 'emitir' ? (
+          ) : activeTab === 'emitir' && editingQuote ? (
             <QuoteEditorView
               initialQuote={editingQuote}
               companies={companies}
@@ -761,7 +761,7 @@ function App() {
                   ? quotes.map(q => q.id === savedQuote.id ? savedQuote : q)
                   : [savedQuote, ...quotes];
                 updateQuotes(nextQuotes);
-                setEditingQuote(null);
+                setEditingQuote(null); setActiveTab('orcamentos');
                 setViewingQuoteId(savedQuote.id);
                 showToast(`Orçamento ${savedQuote.number} salvo como Aguardando Aprovação!`);
               }}
