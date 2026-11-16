@@ -1,23 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ClientOnly } from "@tanstack/react-router";
+import SerconferApp from "@/components/serconfer/SerconferApp";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Grupo Serconfer — Gestão de Propostas" },
+      { name: "description", content: "Sistema de orçamentos, agenda, clientes e produtos do Grupo Serconfer." },
+      { property: "og:title", content: "Grupo Serconfer — Gestão de Propostas" },
+      { property: "og:description", content: "Sistema de orçamentos, agenda, clientes e produtos do Grupo Serconfer." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: () => (
+    <ClientOnly fallback={null}>
+      <SerconferApp />
+    </ClientOnly>
+  ),
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}

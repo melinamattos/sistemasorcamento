@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+<!-- AGENT-MEMORY:BEGIN -->
+- App data lives in one `app_data` table (collection, id, jsonb) diffed from the ported UI's array updates in `src/components/serconfer/backend.tsx`; why: keeps the original single-file UI nearly verbatim.
+- Write permissions per collection are enforced by RLS with `has_role`; companies/commissions are admin-only.
+- Usernames/passwords map to auth email/password via `credentials.ts`; why: auth needs email + 6+ char passwords. Public signup is disabled.
+<!-- AGENT-MEMORY:END -->
