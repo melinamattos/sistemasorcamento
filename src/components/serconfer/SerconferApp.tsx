@@ -54,14 +54,14 @@ const STATUS_STYLES = {
     text: 'text-amber-500'
   },
   'Aprovado': {
-    badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-    dot: 'bg-emerald-500',
-    text: 'text-emerald-600'
+    badge: 'bg-green-100 text-green-800 border-green-300',
+    dot: 'bg-green-500',
+    text: 'text-green-600'
   },
   'Emitido NFe': {
-    badge: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-    dot: 'bg-indigo-500',
-    text: 'text-indigo-600'
+    badge: 'bg-emerald-700 text-white border-emerald-800',
+    dot: 'bg-white',
+    text: 'text-emerald-800'
   },
   'Finalizado': {
     badge: 'bg-blue-100 text-blue-800 border-blue-200',
@@ -75,7 +75,13 @@ const STATUS_STYLES = {
   }
 };
 
-const ALL_STATUSES = ['Aguardando Aprovação', 'Aprovado', 'Emitido NFe', 'Finalizado', 'Cancelado'];
+const ALL_STATUSES = ['Aguardando Aprovação', 'Aprovado', 'Emitido NFe', 'Cancelado'];
+
+const CompanyTag = ({ companies, companyId }) => {
+  const c = (companies || []).find(x => x.id === companyId);
+  if (!c) return null;
+  return <span title={c.name} className="ml-2 inline-block align-middle px-1.5 py-0.5 rounded-md bg-red-50 border border-red-200 text-[10px] font-bold tracking-wide text-[#9B2C2C] uppercase">{c.shortName}</span>;
+};
 
 const DEFAULT_RESPONSIBILITIES = [
   { code: '01', description: 'FORNECIMENTO DE MÃO DE OBRA, EQUIPAMENTOS, FERRAMENTAS E MATERIAIS NECESSÁRIOS À PRESTAÇÃO DE SERVIÇO', contratada: true, contratante: false },
@@ -741,6 +747,7 @@ function App() {
           ) : activeTab === 'dashboard' ? (
             <DashboardView
               activeCompany={activeCompany}
+              companies={companies}
               quotes={quotes}
               events={events}
               commissions={commissions}
@@ -922,10 +929,10 @@ function LoginScreen({ onLogin }) {
 // =========================================================================
 // 6. PAINEL GERAL (DASHBOARD)
 // =========================================================================
-function DashboardView({ activeCompany, quotes, events, commissions, onNewQuote, onViewQuote, onNavigate }) {
+function DashboardView({ activeCompany, companies, quotes, events, commissions, onNewQuote, onViewQuote, onNavigate }) {
   const awaitingCount = quotes.filter(q => q.status === 'Aguardando Aprovação').length;
   const approvedCount = quotes.filter(q => q.status === 'Aprovado').length;
-  const finalizedCount = quotes.filter(q => q.status === 'Finalizado').length;
+  const finalizedCount = quotes.filter(q => q.status === 'Emitido NFe').length;
   const totalEmitted = quotes
     .filter(q => q.status !== 'Cancelado')
     .reduce((acc, q) => acc + calcQuoteTotals(q).total, 0);
@@ -975,12 +982,12 @@ function DashboardView({ activeCompany, quotes, events, commissions, onNewQuote,
 
         <div onClick={() => onNavigate('orcamentos')} className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs hover:border-emerald-300 transition cursor-pointer">
           <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Aprovados</p>
-          <p className="text-3xl font-extrabold text-emerald-600 mt-2.5">{approvedCount}</p>
+          <p className="text-3xl font-extrabold text-green-500 mt-2.5">{approvedCount}</p>
         </div>
 
         <div onClick={() => onNavigate('orcamentos')} className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs hover:border-blue-300 transition cursor-pointer">
-          <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Finalizados</p>
-          <p className="text-3xl font-extrabold text-blue-600 mt-2.5">{finalizedCount}</p>
+          <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Emitido NFe</p>
+          <p className="text-3xl font-extrabold text-emerald-800 mt-2.5">{finalizedCount}</p>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
@@ -1015,7 +1022,7 @@ function DashboardView({ activeCompany, quotes, events, commissions, onNewQuote,
                     const st = STATUS_STYLES[q.status] || STATUS_STYLES['Aguardando Aprovação'];
                     return (
                       <tr key={q.id} onClick={() => onViewQuote(q.id)} className="hover:bg-slate-50/90 transition cursor-pointer">
-                        <td className="py-3.5 pr-3 font-semibold text-slate-800 whitespace-nowrap">{q.number}</td>
+                        <td className="py-3.5 pr-3 font-semibold text-slate-800 whitespace-nowrap">{q.number}<CompanyTag companies={companies} companyId={q.companyId} /></td>
                         <td className="py-3.5 px-3 font-medium text-slate-800 truncate max-w-[200px]">{q.clientName}</td>
                         <td className="py-3.5 px-3 text-xs text-slate-500 whitespace-nowrap">{formatDateTime(q.date)}</td>
                         <td className="py-3.5 px-3 font-semibold text-slate-800 text-right whitespace-nowrap">{formatBRL(calcQuoteTotals(q).total)}</td>
@@ -1703,6 +1710,7 @@ function QuotesListView({ quotes, companies, onNewQuote, onViewQuote, onEditQuot
                       <button onClick={() => onViewQuote(q.id)} className="hover:text-[#9B2C2C] hover:underline">
                         {q.number}
                       </button>
+                      <CompanyTag companies={companies} companyId={q.companyId} />
                     </td>
                     <td className="py-4 px-4">
                       <p className="font-semibold text-slate-800">{q.clientName}</p>
