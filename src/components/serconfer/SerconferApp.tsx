@@ -2,6 +2,7 @@
 // Ported from the original single-file Serconfer system; data now lives in Lovable Cloud.
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useSerconferBackend, ChangePasswordCard } from "./backend";
+import { UsersCard } from "./UsersCard";
 
 
 const INITIAL_COMPANIES = [
@@ -648,7 +649,7 @@ function App() {
               { id: 'clientes', label: 'Clientes', icon: 'users', action: () => { setViewingQuoteId(null); setActiveTab('clientes'); setMobileMenuOpen(false); } },
               { id: 'produtos', label: 'Produtos', icon: 'box', action: () => { setViewingQuoteId(null); setActiveTab('produtos'); setMobileMenuOpen(false); } },
               { id: 'configuracoes', label: 'Configurações', icon: 'sliders', action: () => { setViewingQuoteId(null); setActiveTab('configuracoes'); setMobileMenuOpen(false); } }
-            ].map(item => {
+            ].filter(item => item.id !== 'configuracoes' || currentUser.isAdmin).map(item => {
               const isActive = activeTab === item.id && !viewingQuoteId;
               return (
                 <button key={item.id} onClick={item.action}
@@ -833,7 +834,7 @@ function App() {
                 showToast('Produto excluído.');
               }}
             />
-          ) : (
+          ) : !currentUser.isAdmin ? null : (
             <SettingsView
               currentUser={currentUser}
               companies={companies}
@@ -2437,6 +2438,8 @@ function SettingsView({ currentUser, companies, commissions, onUpdateCompanies, 
           ))}
         </div>
       </div>
+
+      <UsersCard currentUser={currentUser} />
 
       <ChangePasswordCard />
 
