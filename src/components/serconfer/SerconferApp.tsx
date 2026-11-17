@@ -1329,7 +1329,7 @@ function QuoteEditorView({ initialQuote, companies, clients, products, onCancel,
             <datalist id="sellers-suggestions">
               <option value="Eduardo" />
               <option value="Fabricio" />
-              <option value="Ana" />
+              <option value="Carol" />
               <option value="Valmir" />
             </datalist>
           </div>

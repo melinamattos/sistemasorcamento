@@ -31,6 +31,6 @@ use the editor.
 
 <!-- AGENT-MEMORY:BEGIN -->
 - App data lives in one `app_data` table (collection, id, jsonb) diffed from the ported UI's array updates in `src/components/serconfer/backend.tsx`; why: keeps the original single-file UI nearly verbatim.
-- Write permissions per collection are enforced by RLS with `has_role`; companies/commissions are admin-only.
+- Write permissions per collection are enforced by RLS with `has_role`; companies/commissions are admin-only; user management goes through admin-checked server fns in `src/lib/users.functions.ts`.
 - Usernames/passwords map to auth email/password via `credentials.ts`; why: auth needs email + 6+ char passwords. Public signup is disabled.
 <!-- AGENT-MEMORY:END -->
