@@ -26,8 +26,8 @@ export const listUsers = createServerFn({ method: "POST" })
     return data.users
       .map((u) => ({
         id: u.id,
-        username: (u.user_metadata?.username as string) || "",
-        name: (u.user_metadata?.name as string) || "",
+        username: (u.user_metadata?.["username"] as string) || "",
+        name: (u.user_metadata?.["name"] as string) || "",
         isAdmin: adminIds.has(u.id),
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
