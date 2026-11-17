@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { loginEmail, loginPassword } from "./credentials";
 
-const COLLECTIONS = ["companies", "quotes", "clients", "products", "events", "commissions"];
+const COLLECTIONS = ["companies", "quotes", "clients", "products", "events", "commissions", "costs", "cost_categories"];
 const emptyData = () => Object.fromEntries(COLLECTIONS.map((c) => [c, []]));
 
 export function useSerconferBackend() {
