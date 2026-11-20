@@ -479,9 +479,6 @@ const Icon = ({ name, className = 'w-4 h-4' }) => {
 function App() {
   const { currentUser, handleLogin, handleLogout, data, persist } = useSerconferBackend();
       const { companies, quotes, clients, products, events, commissions, costs, cost_categories, loaded } = data;
-      const [activeCompanyId, setActiveCompanyId] = useState('serconfer');
-      useEffect(() => { const v = localStorage.getItem('serconfer_active_comp'); if (v) setActiveCompanyId(v); }, []);
-      useEffect(() => { localStorage.setItem('serconfer_active_comp', activeCompanyId); }, [activeCompanyId]);
       const [activeTab, setActiveTab] = useState('dashboard');
       const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Estados de Navegação Interna / Modais
@@ -580,7 +577,7 @@ function App() {
   }
 
   if (!loaded) return <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">Carregando dados…</div>;
-  const activeCompany = companies.find(c => c.id === activeCompanyId) || companies[0] || { id: '', shortName: '', name: '', cnpj: '', address: '', phone: '', email: '' };
+  const activeCompany = companies[0] || { id: '', shortName: '', name: '', cnpj: '', address: '', phone: '', email: '' };
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
@@ -956,7 +953,7 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Painel Geral</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{activeCompany.name} • CNPJ {activeCompany.cnpj}</p>
+          <p className="text-sm text-slate-500 mt-0.5">Grupo Serconfer • {companies.length} empresas</p>
         </div>
         <button onClick={onNewQuote} className="bg-[#9B2C2C] hover:bg-[#822020] text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xs flex items-center gap-2">
           <Icon name="filePlus" className="w-4 h-4" />
