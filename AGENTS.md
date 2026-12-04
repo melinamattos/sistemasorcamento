@@ -33,4 +33,7 @@ use the editor.
 - App data lives in one `app_data` table (collection, id, jsonb) diffed from the ported UI's array updates in `src/components/serconfer/backend.tsx`; why: keeps the original single-file UI nearly verbatim.
 - Write permissions per collection are enforced by RLS with `has_role`; companies/commissions are admin-only; user management goes through admin-checked server fns in `src/lib/users.functions.ts`.
 - Usernames/passwords map to auth email/password via `credentials.ts`; why: auth needs email + 6+ char passwords. Public signup is disabled.
+- Commission visibility uses immutable account IDs in a restrictive SELECT policy and the shared quote rules module; why: hiding a section alone does not protect financial data or survive username changes.
+- Quote commercial fields are normalized by quoteRules with legacy delivery fallback; why: separate deadlines and numeric payment entry must not erase existing proposals.
+- Report PDFs use lazy-loaded jsPDF tables with the currently filtered report data; why: downloads must match the displayed period without capturing navigation or relying on print dialogs.
 <!-- AGENT-MEMORY:END -->

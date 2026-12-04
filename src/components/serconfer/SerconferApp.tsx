@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useSerconferBackend, ChangePasswordCard } from "./backend";
 import { UsersCard } from "./UsersCard";
 import { ReportsView, DatabaseCard } from "./ReportsCosts";
+import { Button } from "@/components/ui/button";
+import { canViewCommissions, SELLERS, deliveryFields, formatDelivery, formatPaymentDays } from "./quoteRules";
 
 
 const INITIAL_COMPANIES = [
@@ -517,12 +519,14 @@ function App() {
       contactEmail: '',
       date: new Date().toISOString(),
       status: 'Aguardando Aprovação',
-      seller: currentUser && currentUser.username !== 'adm' ? currentUser.name : '',
+      seller: SELLERS.includes(currentUser?.name) ? currentUser.name : '',
       introText: 'Prezados Senhores (a), venho por meio desta proposta técnica/comercial, apresentar as condições de fornecimento de prestação de serviços, em acordo com a solução de engenharia definida.',
       items: [],
-      generalSpecs: 'TODOS COM A GRAFITE ESCURO RAL 76016\nINCLUSO INSTALAÇÃO MECÂNICA, ALVENARIA POR CONTA DO CLIENTE\nTODOS COM METALON 50X50X1,95 MM',
-      paymentCondition: '21 DDL',
-      deliveryDeadline: 'Fabricação 20 dias e instalação 07/10 dias',
+      paymentDays: '21',
+      paymentCondition: '21 dias',
+      fabricationDeadline: '',
+      installationDeadline: '',
+      deliveryDeadline: '',
       validity: '15 dias',
       deliveryLocation: 'POSTO OBRA',
       taxes: 'INCLUSO 90% material e 10% m. obra',
@@ -708,7 +712,7 @@ function App() {
               className="bg-[#9B2C2C] hover:bg-[#822020] text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2"
             >
               <Icon name="plus" className="w-4 h-4" />
-              <span>Novo Orçamento</span>
+              <span>Emitir Orçamento</span>
             </button>
           </div>
         </header>
@@ -730,6 +734,7 @@ function App() {
               quotes={quotes}
               events={events}
               commissions={commissions}
+              showCommissions={canViewCommissions(currentUser.id)}
               onNewQuote={handleStartNewQuote}
               onViewQuote={(id) => setViewingQuoteId(id)}
               onNavigate={(tab) => setActiveTab(tab)}
@@ -749,7 +754,7 @@ function App() {
                 updateQuotes(nextQuotes);
                 setEditingQuote(null); setActiveTab('orcamentos');
                 setViewingQuoteId(savedQuote.id);
-                showToast(`Orçamento ${savedQuote.number} salvo como Aguardando Aprovação!`);
+                showToast(`Orçamento ${savedQuote.number} emitido como Aguardando Aprovação!`);
               }}
             />
           ) : activeTab === 'orcamentos' ? (
@@ -910,7 +915,7 @@ function LoginScreen({ onLogin }) {
 // =========================================================================
 // 6. PAINEL GERAL (DASHBOARD)
 // =========================================================================
-function DashboardView({ activeCompany, companies, quotes, events, commissions, onNewQuote, onViewQuote, onNavigate }) {
+function DashboardView({ activeCompany, companies, quotes, events, commissions, showCommissions, onNewQuote, onViewQuote, onNavigate }) {
   const awaitingCount = quotes.filter(q => q.status === 'Aguardando Aprovação').length;
   const approvedCount = quotes.filter(q => q.status === 'Aprovado').length;
   const finalizedCount = quotes.filter(q => q.status === 'Emitido NFe').length;
@@ -972,7 +977,7 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
-          <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Valor Total Emitido</p>
+          <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Valor Total Orçado</p>
           <p className="text-2xl font-extrabold text-slate-800 mt-3">{formatBRL(totalEmitted)}</p>
         </div>
       </div>
@@ -1021,8 +1026,8 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
             </div>
           </div>
 
-          {/* Comissões Comerciais (abaixo dos últimos orçamentos, somente visualização) */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
+          {/* Comissões Comerciais (somente usuários autorizados) */}
+          {showCommissions && <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Comissões Comerciais</h2>
@@ -1048,7 +1053,7 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
                 </div>
               ))}
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* COLUNA DIREITA: Próximos Compromissos + Finalizados logo abaixo */}
@@ -1116,7 +1121,10 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
 // 7. EMITIR / EDITAR ORÇAMENTO
 // =========================================================================
 function QuoteEditorView({ initialQuote, companies, clients, products, onCancel, onSave }) {
-  const [form, setForm] = useState(initialQuote);
+  const [form, setForm] = useState(() => ({ ...initialQuote, ...deliveryFields(initialQuote),
+    seller: initialQuote.seller === 'Carol' ? '' : initialQuote.seller,
+    paymentDays: initialQuote.paymentDays ?? (/^\d+\s*(DDL|dias)?$/i.test(initialQuote.paymentCondition || '') ? initialQuote.paymentCondition.match(/^\d+/)?.[0] || '' : ''),
+  }));
   const [clientSearch, setClientSearch] = useState(initialQuote.clientName || '');
   const [showClientDropdown, setShowClientDropdown] = useState(false);
   const [productSearch, setProductSearch] = useState('');
@@ -1205,6 +1213,8 @@ function QuoteEditorView({ initialQuote, companies, clients, products, onCancel,
     onSave({
       ...form,
       status: 'Aguardando Aprovação',
+      paymentCondition: formatPaymentDays(form.paymentDays) || form.paymentCondition || '',
+      deliveryDeadline: formatDelivery(form),
       items: normalizedItems
     });
   };
@@ -1218,7 +1228,7 @@ function QuoteEditorView({ initialQuote, companies, clients, products, onCancel,
           </button>
           <div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Emitir Orçamento</h1>
-            <p className="text-sm text-slate-500">Salvo automaticamente como Aguardando Aprovação.</p>
+            
           </div>
         </div>
 
@@ -1226,10 +1236,10 @@ function QuoteEditorView({ initialQuote, companies, clients, products, onCancel,
           <button type="button" onClick={onCancel} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50">
             Cancelar
           </button>
-          <button type="submit" className="px-5 py-2.5 rounded-xl bg-[#9B2C2C] hover:bg-[#822020] text-white text-sm font-semibold shadow-sm flex items-center gap-2">
+          <Button type="submit" variant="destructive">
             <Icon name="check" className="w-4 h-4" />
-            <span>Salvar Orçamento</span>
-          </button>
+            <span>Emitir</span>
+          </Button>
         </div>
       </div>
 
@@ -1298,20 +1308,11 @@ function QuoteEditorView({ initialQuote, companies, clients, products, onCancel,
 
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Vendedor</label>
-            <input
-              type="text"
-              list="sellers-suggestions"
-              value={form.seller}
-              onChange={(e) => updateField('seller', e.target.value)}
-              placeholder="Digite o nome do vendedor..."
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-[#9B2C2C]"
-            />
-            <datalist id="sellers-suggestions">
-              <option value="Eduardo" />
-              <option value="Fabricio" />
-              <option value="Carol" />
-              <option value="Valmir" />
-            </datalist>
+            <select aria-label="Vendedor" value={form.seller || ''} onChange={(e) => updateField('seller', e.target.value)} className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background">
+              <option value="">Selecione</option>
+              {SELLERS.map(seller => <option key={seller} value={seller}>{seller}</option>)}
+              {form.seller && !SELLERS.includes(form.seller) && <option value={form.seller}>{form.seller}</option>}
+            </select>
           </div>
 
           <div>
@@ -1548,11 +1549,19 @@ function QuoteEditorView({ initialQuote, companies, clients, products, onCancel,
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Condição de Pagamento</label>
-            <input type="text" value={form.paymentCondition} onChange={(e) => updateField('paymentCondition', e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            <div className="flex items-center gap-2">
+              <input aria-label="Condição de Pagamento" type="number" min="0" step="1" value={form.paymentDays} onChange={(e) => { updateField('paymentDays', e.target.value); updateField('paymentCondition', formatPaymentDays(e.target.value)); }} className="w-full min-w-0 px-3 py-2 border border-input rounded-lg text-sm" />
+              <span className="text-sm text-muted-foreground">dias</span>
+            </div>
+            {!form.paymentDays && form.paymentCondition && <p className="text-xs text-muted-foreground mt-1">Condição anterior: {form.paymentCondition}</p>}
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Prazo de Entrega</label>
-            <input type="text" value={form.deliveryDeadline} onChange={(e) => updateField('deliveryDeadline', e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            <label className="block text-xs font-semibold text-muted-foreground mb-1">Fabricação</label>
+            <input aria-label="Fabricação" type="text" value={form.fabricationDeadline} onChange={(e) => updateField('fabricationDeadline', e.target.value)} className="w-full px-3 py-2 border border-input rounded-lg text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1">Instalação</label>
+            <input aria-label="Instalação" type="text" value={form.installationDeadline} onChange={(e) => updateField('installationDeadline', e.target.value)} className="w-full px-3 py-2 border border-input rounded-lg text-sm" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Validade da Proposta</label>
@@ -1560,10 +1569,6 @@ function QuoteEditorView({ initialQuote, companies, clients, products, onCancel,
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Especificações Gerais</label>
-          <textarea rows="2" value={form.generalSpecs} onChange={(e) => updateField('generalSpecs', e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
-        </div>
 
         <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-left border-collapse text-xs">
@@ -1821,17 +1826,8 @@ function QuotePrintView({ quote, companies, onBack, onEdit, onChangeStatus }) {
         </div>
       </div>
 
-      <div id="print-area" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 space-y-6">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3 text-[11px] font-extrabold tracking-wider">
-          <div className="flex items-center gap-5">
-            {companies.map(c => (
-              <span key={c.id} className={c.id === comp.id ? 'text-[#9B2C2C] underline decoration-2 underline-offset-4' : 'text-slate-400'}>
-                {c.shortName}
-              </span>
-            ))}
-          </div>
-          <span className="text-slate-500 uppercase">Proposta Comercial</span>
-        </div>
+      <div id="print-area" className="quote-document bg-white rounded-lg border border-slate-200 shadow-sm p-4 sm:p-6 space-y-3">
+
 
         <div className="bg-[#9B2C2C] text-white rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -1869,7 +1865,7 @@ function QuotePrintView({ quote, companies, onBack, onEdit, onChangeStatus }) {
           <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-1">
             <p className="text-[10px] font-bold uppercase text-slate-400">Emissão</p>
             <p><strong>Vendedor:</strong> {quote.seller || '-'}</p>
-            <p><strong>Prazo de Entrega:</strong> {quote.deliveryDeadline}</p>
+            <p><strong>Prazo de Entrega:</strong> {formatDelivery(quote)}</p>
             <p><strong>Pagamento:</strong> {quote.paymentCondition}</p>
             {quote.contactPhone && <p><strong>Telefone:</strong> {quote.contactPhone}</p>}
           </div>
@@ -1922,10 +1918,6 @@ function QuotePrintView({ quote, companies, onBack, onEdit, onChangeStatus }) {
           </div>
         </div>
 
-        <div className="border border-slate-200 rounded-xl p-4 text-xs space-y-1">
-          <p className="font-bold text-[#9B2C2C] uppercase">Especificações Gerais</p>
-          <p className="whitespace-pre-line text-slate-700 font-medium">{quote.generalSpecs}</p>
-        </div>
 
         <div className="border border-slate-200 rounded-xl overflow-hidden">
           <table className="w-full text-left border-collapse text-[11px]">
@@ -2328,7 +2320,7 @@ function SettingsView({ currentUser, companies, commissions, onUpdateCompanies, 
     <div className="space-y-6 max-w-5xl">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Configurações</h1>
-        <p className="text-sm text-slate-500 mt-0.5">Gerenciamento de comissões, empresas do grupo e da sua senha.</p>
+        <p className="text-sm text-slate-500 mt-0.5">Empresas do grupo, usuários e sua senha.</p>
       </div>
 
       {!isAdm && (
@@ -2338,7 +2330,7 @@ function SettingsView({ currentUser, companies, commissions, onUpdateCompanies, 
       )}
 
       {/* 1. COMISSÕES (EDITÁVEL APENAS PELO ADM) */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+      {canViewCommissions(currentUser.id) && <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-900">Percentual de Comissões</h2>
@@ -2376,7 +2368,7 @@ function SettingsView({ currentUser, companies, commissions, onUpdateCompanies, 
             </div>
           ))}
         </div>
-      </div>
+      </div>}
 
       {/* 2. EMPRESAS DO GRUPO (BOTÃO ADICIONAR ABRE MODAL) */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs space-y-4">

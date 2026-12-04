@@ -1,6 +1,7 @@
 # Tarefas
 
-- [x] Ativar a proteção contra senhas conhecidas em vazamentos.
-- [x] Substituir a leitura irrestrita por acesso somente às coleções compartilhadas usadas pelo sistema.
-- [x] Verificar o login e a leitura dos dados após as mudanças.
-- [x] Atualizar somente os dois achados selecionados e salvar a versão.
+- [ ] Restringir comissões a Carol e Valmir na tela e no acesso aos dados.
+- [ ] Ajustar emissão, vendedor, pagamento e prazos do orçamento.
+- [ ] Compactar proposta PDF e remover siglas superiores e especificações gerais.
+- [ ] Incluir PDF dos relatórios respeitando o período selecionado.
+- [ ] Testar alterações e salvar versão.

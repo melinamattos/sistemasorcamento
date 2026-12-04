@@ -160,8 +160,22 @@
 ::-webkit-scrollbar-thumb { background: oklch(0.869 0.022 252.894); border-radius: 9999px; }
 
 @media print {
+  @page { size: A4; margin: 10mm; }
   body { background: oklch(1 0 0) !important; color: oklch(0 0 0) !important; }
   .no-print { display: none !important; }
+  main { padding: 0 !important; }
   #print-area { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; }
+  .quote-document { font-size: 9pt; line-height: 1.25; }
+  .quote-document > * { margin-block-start: 2.5mm !important; }
+  .quote-document > :first-child { margin-block-start: 0 !important; padding: 3mm !important; }
+  .quote-document h2, .quote-document h3 { font-size: 13pt !important; }
+  .quote-document p { font-size: 9pt !important; }
+  .quote-document .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3mm; }
+  .quote-document .grid > div { padding: 2mm !important; }
+  .quote-document td, .quote-document th { font-size: 8pt; padding: 1.3mm 2mm !important; }
+  .quote-document tr { break-inside: avoid; }
+  .quote-document thead { display: table-header-group; }
+  .quote-document .overflow-x-auto { overflow: visible !important; }
+  .quote-document .whitespace-nowrap { white-space: normal !important; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 }

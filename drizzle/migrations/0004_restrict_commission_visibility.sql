@@ -1,0 +1,1 @@
+CREATE POLICY "commission visibility limited" ON public.app_data AS RESTRICTIVE FOR SELECT TO authenticated USING (collection <> 'commissions' OR auth.uid() IN ('fd15c4d8-b2e1-42c3-a5ee-5d08e8a0e06a'::uuid, '64db4088-fb36-4218-937a-9c752283efba'::uuid));

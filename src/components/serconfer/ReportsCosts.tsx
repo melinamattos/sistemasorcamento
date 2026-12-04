@@ -1,5 +1,8 @@
 // @ts-nocheck
 import { useMemo, useState } from "react";
+import { Download } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { downloadReportPdf } from "./reportPdf";
 
 const brl = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const SOLD = ["Aprovado", "Emitido NFe", "Finalizado"];
@@ -18,6 +21,8 @@ function PeriodFilter({ month, setMonth }) {
 
 export function ReportsView({ quotes, companies, calcTotal }) {
   const [month, setMonth] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const q = quotes.filter((x) => SOLD.includes(x.status) && (!month || monthOf(x.date) === month));
   const sales = q.reduce((a, x) => a + calcTotal(x), 0);
   const sellers = useMemo(() => {
@@ -31,16 +36,35 @@ export function ReportsView({ quotes, companies, calcTotal }) {
     return Object.entries(m).sort((a, b) => b[1].v - a[1].v);
   }, [q]);
   const pending = quotes.filter((x) => x.status === "Aguardando Aprovação" && (!month || monthOf(x.date) === month));
+  const exportPdf = async () => {
+    setExporting(true);
+    setExportError("");
+    try {
+      await downloadReportPdf({ month, sales, count: q.length,
+        pending: pending.reduce((a, x) => a + calcTotal(x), 0), pendingCount: pending.length,
+        companies: companies.map(co => {
+          const rows = q.filter(x => x.companyId === co.id);
+          return { name: `${co.shortName} — ${co.name}`, count: rows.length, value: rows.reduce((a, x) => a + calcTotal(x), 0) };
+        }),
+        sellers: sellers.map(([name, d]) => ({ name, count: d.n, value: d.v })),
+      });
+    } catch {
+      setExportError("Não foi possível gerar o PDF. Tente novamente.");
+    } finally { setExporting(false); }
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Relatórios</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Vendas = orçamentos Aprovados ou Emitido NFe.</p>
         </div>
-        <PeriodFilter month={month} setMonth={setMonth} />
+        <div className="flex flex-wrap items-center gap-3">
+          <PeriodFilter month={month} setMonth={setMonth} />
+          <Button variant="outline" onClick={exportPdf} disabled={exporting}><Download />{exporting ? "Gerando…" : "Gerar PDF"}</Button>
+        </div>
       </div>
+      {exportError && <p role="alert" className="text-destructive text-sm">{exportError}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {[
           ["Vendas totais", brl(sales), `${q.length} orçamento(s)`],
