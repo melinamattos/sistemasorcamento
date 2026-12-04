@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useSerconferBackend, ChangePasswordCard } from "./backend";
 import { UsersCard } from "./UsersCard";
-import { ReportsView, CostsView, DatabaseCard } from "./ReportsCosts";
+import { ReportsView, DatabaseCard } from "./ReportsCosts";
 
 
 const INITIAL_COMPANIES = [
@@ -478,7 +478,7 @@ const Icon = ({ name, className = 'w-4 h-4' }) => {
 // =========================================================================
 function App() {
   const { currentUser, handleLogin, handleLogout, data, persist } = useSerconferBackend();
-      const { companies, quotes, clients, products, events, commissions, costs, cost_categories, loaded } = data;
+      const { companies, quotes, clients, products, events, commissions, loaded } = data;
       const [activeTab, setActiveTab] = useState('dashboard');
       const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Estados de Navegação Interna / Modais
@@ -498,8 +498,6 @@ function App() {
       const updateEvents = (next) => persist('events', events, next, showToast);
       const updateCompanies = (next) => persist('companies', companies, next, showToast);
       const updateCommissions = (next) => persist('commissions', commissions, next, showToast);
-      const updateCosts = (next) => persist('costs', costs, next, showToast);
-      const updateCostCategories = (next) => persist('cost_categories', cost_categories, next, showToast);
       const onLogin = async (u, p) => { const ok = await handleLogin(u, p); if (ok) { setActiveTab('dashboard'); showToast('Bem-vindo(a)!'); } return ok; };
 
   // Iniciar novo orçamento
@@ -649,7 +647,6 @@ function App() {
               { id: 'clientes', label: 'Clientes', icon: 'users', action: () => { setViewingQuoteId(null); setActiveTab('clientes'); setMobileMenuOpen(false); } },
               { id: 'produtos', label: 'Produtos', icon: 'box', action: () => { setViewingQuoteId(null); setActiveTab('produtos'); setMobileMenuOpen(false); } },
               { id: 'relatorios', label: 'Relatórios', icon: 'fileText', action: () => { setViewingQuoteId(null); setActiveTab('relatorios'); setMobileMenuOpen(false); } },
-              { id: 'custos', label: 'Custos', icon: 'box', action: () => { setViewingQuoteId(null); setActiveTab('custos'); setMobileMenuOpen(false); } },
               { id: 'configuracoes', label: 'Configurações', icon: 'sliders', action: () => { setViewingQuoteId(null); setActiveTab('configuracoes'); setMobileMenuOpen(false); } }
             ].filter(item => item.id !== 'configuracoes' || currentUser.isAdmin).map(item => {
               const isActive = activeTab === item.id && !viewingQuoteId;
@@ -816,11 +813,7 @@ function App() {
               }}
             />
           ) : activeTab === 'relatorios' ? (
-            <ReportsView quotes={quotes} companies={companies} costs={costs} calcTotal={(q) => calcQuoteTotals(q).total} />
-          ) : activeTab === 'custos' ? (
-            <CostsView costs={costs} categories={cost_categories} companies={companies} products={products}
-              onSaveCosts={(n) => { updateCosts(n); showToast('Custos atualizados!'); }}
-              onSaveCategories={(n) => { updateCostCategories(n); showToast('Tipos de custo atualizados!'); }} />
+            <ReportsView quotes={quotes} companies={companies} calcTotal={(q) => calcQuoteTotals(q).total} />
           ) : !currentUser.isAdmin ? null : (
             <SettingsView
               currentUser={currentUser}
