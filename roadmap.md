@@ -1,6 +1,6 @@
 # Tarefas
 
-- [x] Retirar Custos, tipos de custo e valores de custo dos Relatórios.
-- [x] Remover os dados e acessos de custos que ficarem no backend.
-- [x] Reproduzir e corrigir a falha de login: acesso da Carol confirmado com usuário `carol` e senha `123`.
-- [x] Testar as alterações no navegador e salvar as mudanças.
+- [x] Ativar a proteção contra senhas conhecidas em vazamentos.
+- [x] Substituir a leitura irrestrita por acesso somente às coleções compartilhadas usadas pelo sistema.
+- [x] Verificar o login e a leitura dos dados após as mudanças.
+- [x] Atualizar somente os dois achados selecionados e salvar a versão.
