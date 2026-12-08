@@ -36,4 +36,7 @@ use the editor.
 - Commission visibility uses immutable account IDs in a restrictive SELECT policy and the shared quote rules module; why: hiding a section alone does not protect financial data or survive username changes.
 - Quote commercial fields are normalized by quoteRules with legacy delivery fallback; why: separate deadlines and numeric payment entry must not erase existing proposals.
 - Report PDFs use lazy-loaded jsPDF tables with the currently filtered report data; why: downloads must match the displayed period without capturing navigation or relying on print dialogs.
+- Shared quoteRules computes negotiated totals, revision history, period summaries and completed event ordering; why: dashboard, documents and reports must use the same financial and date rules.
+- The reports leaf route gates its content using the trusted signed-in account ID, with the database restricting commission reads; why: direct navigation must not bypass the menu restriction.
+- AgendaServices separates completed events from active events and records completion timestamps; why: read-only completion status and dashboard ordering must reflect actual agenda activity.
 <!-- AGENT-MEMORY:END -->

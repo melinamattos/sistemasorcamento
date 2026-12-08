@@ -1,11 +1,13 @@
 // @ts-nocheck
 // Ported from the original single-file Serconfer system; data now lives in Lovable Cloud.
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { AgendaServices } from "./AgendaServices";
 import { useSerconferBackend, ChangePasswordCard } from "./backend";
 import { UsersCard } from "./UsersCard";
 import { ReportsView, DatabaseCard } from "./ReportsCosts";
 import { Button } from "@/components/ui/button";
-import { canViewCommissions, SELLERS, deliveryFields, formatDelivery, formatPaymentDays } from "./quoteRules";
+import { canViewCommissions, SELLERS, deliveryFields, formatDelivery, formatPaymentDays, withDays, numericDays, quoteTotals, revisedQuote, quoteLabel, periodQuotes, currentMonth, summary, completedEvents, serviceReference } from "./quoteRules";
 
 
 const INITIAL_COMPANIES = [
@@ -412,15 +414,7 @@ const formatDateOnly = (iso) => {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 };
 
-const calcQuoteTotals = (quote) => {
-  let material = 0;
-  let labor = 0;
-  (quote.items || []).forEach(it => {
-    material += (Number(it.qty) || 0) * (Number(it.unitPrice) || 0);
-    labor += Number(it.laborPrice) || 0;
-  });
-  return { material, labor, total: material + labor };
-};
+const calcQuoteTotals = quoteTotals;
 
 const getNextQuoteCode = (quotes) => {
   let maxNum = 0;
@@ -478,16 +472,25 @@ const Icon = ({ name, className = 'w-4 h-4' }) => {
 // =========================================================================
 // 4. COMPONENTE PRINCIPAL
 // =========================================================================
-function App() {
+function App({ initialTab = 'dashboard' }) {
+  const navigate = useNavigate();
   const { currentUser, handleLogin, handleLogout, data, persist } = useSerconferBackend();
       const { companies, quotes, clients, products, events, commissions, loaded } = data;
-      const [activeTab, setActiveTab] = useState('dashboard');
+      const [activeTab, setActiveTab] = useState(initialTab);
+      const [agendaSection, setAgendaSection] = useState('');
       const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Estados de Navegação Interna / Modais
   const [viewingQuoteId, setViewingQuoteId] = useState(null);
   const [editingQuote, setEditingQuote] = useState(null);
   const [approvalModalQuote, setApprovalModalQuote] = useState(null);
   const [toast, setToast] = useState(null);
+  const selectTab = (tab, section = '') => {
+    setAgendaSection(section);
+    setActiveTab(tab);
+    if (tab === 'relatorios') navigate({ to: '/relatorios' });
+    else if (window.location.pathname === '/relatorios') navigate({ to: '/', search: { tab } });
+  };
+
 
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type });
@@ -500,7 +503,7 @@ function App() {
       const updateEvents = (next) => persist('events', events, next, showToast);
       const updateCompanies = (next) => persist('companies', companies, next, showToast);
       const updateCommissions = (next) => persist('commissions', commissions, next, showToast);
-      const onLogin = async (u, p) => { const ok = await handleLogin(u, p); if (ok) { setActiveTab('dashboard'); showToast('Bem-vindo(a)!'); } return ok; };
+      const onLogin = async (u, p) => { const ok = await handleLogin(u, p); if (ok) { selectTab(initialTab === 'relatorios' ? 'relatorios' : 'dashboard'); showToast('Bem-vindo(a)!'); } return ok; };
 
   // Iniciar novo orçamento
   const handleStartNewQuote = () => {
@@ -522,10 +525,13 @@ function App() {
       seller: SELLERS.includes(currentUser?.name) ? currentUser.name : '',
       introText: 'Prezados Senhores (a), venho por meio desta proposta técnica/comercial, apresentar as condições de fornecimento de prestação de serviços, em acordo com a solução de engenharia definida.',
       items: [],
+      negotiatedTotal: '',
+      commercialDescription: '',
       paymentDays: '21',
       paymentCondition: '21 dias',
       fabricationDeadline: '',
       installationDeadline: '',
+      validityDays: '15',
       deliveryDeadline: '',
       validity: '15 dias',
       deliveryLocation: 'POSTO OBRA',
@@ -536,9 +542,15 @@ function App() {
       signerPhone: '(71) 9.9966.7518'
     });
     setViewingQuoteId(null);
-    setActiveTab('emitir');
+    selectTab('emitir');
     setMobileMenuOpen(false);
   };
+
+  useEffect(() => {
+    if (!loaded || !currentUser) return;
+    if (initialTab === 'emitir') handleStartNewQuote();
+    else setActiveTab(initialTab);
+  }, [initialTab, loaded, currentUser?.id]);
 
   // Alterar Status de Orçamento (com agendamento ao Aprovar)
   const handleRequestStatusChange = (quote, newStatus) => {
@@ -561,7 +573,7 @@ function App() {
         date: scheduleDate,
         time: scheduleTime || '08:00',
         type: 'Instalação',
-        title: `Obra ${quote.obra || quote.clientName} — Proposta ${quote.number}`,
+        title: quote.obra || quote.clientName,
         client: quote.clientName,
         quoteNumber: quote.number,
         status: 'Agendado'
@@ -644,15 +656,15 @@ function App() {
 
           <nav className="px-3 space-y-1">
             {[
-              { id: 'dashboard', label: 'Painel Geral', icon: 'grid', action: () => { setViewingQuoteId(null); setActiveTab('dashboard'); setMobileMenuOpen(false); } },
+              { id: 'dashboard', label: 'Painel Geral', icon: 'grid', action: () => { setViewingQuoteId(null); selectTab('dashboard'); setMobileMenuOpen(false); } },
               { id: 'emitir', label: 'Emitir Orçamento', icon: 'filePlus', action: handleStartNewQuote },
-              { id: 'orcamentos', label: 'Orçamentos', icon: 'fileText', badge: quotes.length, action: () => { setViewingQuoteId(null); setActiveTab('orcamentos'); setMobileMenuOpen(false); } },
-              { id: 'agenda', label: 'Agenda & Serviços', icon: 'calendar', action: () => { setViewingQuoteId(null); setActiveTab('agenda'); setMobileMenuOpen(false); } },
-              { id: 'clientes', label: 'Clientes', icon: 'users', action: () => { setViewingQuoteId(null); setActiveTab('clientes'); setMobileMenuOpen(false); } },
-              { id: 'produtos', label: 'Produtos', icon: 'box', action: () => { setViewingQuoteId(null); setActiveTab('produtos'); setMobileMenuOpen(false); } },
-              { id: 'relatorios', label: 'Relatórios', icon: 'fileText', action: () => { setViewingQuoteId(null); setActiveTab('relatorios'); setMobileMenuOpen(false); } },
-              { id: 'configuracoes', label: 'Configurações', icon: 'sliders', action: () => { setViewingQuoteId(null); setActiveTab('configuracoes'); setMobileMenuOpen(false); } }
-            ].filter(item => item.id !== 'configuracoes' || currentUser.isAdmin).map(item => {
+              { id: 'orcamentos', label: 'Orçamentos', icon: 'fileText', badge: quotes.length, action: () => { setViewingQuoteId(null); selectTab('orcamentos'); setMobileMenuOpen(false); } },
+              { id: 'agenda', label: 'Agenda & Serviços', icon: 'calendar', action: () => { setViewingQuoteId(null); selectTab('agenda'); setMobileMenuOpen(false); } },
+              { id: 'clientes', label: 'Clientes', icon: 'users', action: () => { setViewingQuoteId(null); selectTab('clientes'); setMobileMenuOpen(false); } },
+              { id: 'produtos', label: 'Produtos', icon: 'box', action: () => { setViewingQuoteId(null); selectTab('produtos'); setMobileMenuOpen(false); } },
+              { id: 'relatorios', label: 'Relatórios', icon: 'fileText', action: () => { setViewingQuoteId(null); selectTab('relatorios'); setMobileMenuOpen(false); } },
+              { id: 'configuracoes', label: 'Configurações', icon: 'sliders', action: () => { setViewingQuoteId(null); selectTab('configuracoes'); setMobileMenuOpen(false); } }
+            ].filter(item => (item.id !== 'configuracoes' || currentUser.isAdmin) && (item.id !== 'relatorios' || canViewCommissions(currentUser.id))).map(item => {
               const isActive = activeTab === item.id && !viewingQuoteId;
               return (
                 <button key={item.id} onClick={item.action}
@@ -700,23 +712,6 @@ function App() {
 
       {/* Conteúdo Principal */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* TOPO COM SELETOR DE UNIDADE ATIVA */}
-        <header className="bg-white border-b border-slate-200/80 px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-20 no-print">
-          <div className="flex items-center gap-4 ml-auto">
-            <div className="hidden sm:block text-right">
-              <p className="text-xs text-slate-400">Responsável</p>
-              <p className="text-xs font-semibold text-slate-700">{currentUser.name}</p>
-            </div>
-            <button
-              onClick={handleStartNewQuote}
-              className="bg-[#9B2C2C] hover:bg-[#822020] text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2"
-            >
-              <Icon name="plus" className="w-4 h-4" />
-              <span>Emitir Orçamento</span>
-            </button>
-          </div>
-        </header>
-
         {/* Viewport */}
         <main className="flex-1 p-4 sm:p-8 max-w-[1440px] w-full mx-auto">
           {viewingQuoteId ? (
@@ -724,7 +719,7 @@ function App() {
               quote={quotes.find(q => q.id === viewingQuoteId)}
               companies={companies}
               onBack={() => setViewingQuoteId(null)}
-              onEdit={(q) => { setEditingQuote(JSON.parse(JSON.stringify(q))); setViewingQuoteId(null); setActiveTab('emitir'); }}
+              onEdit={(q) => { setEditingQuote(JSON.parse(JSON.stringify(q))); setViewingQuoteId(null); selectTab('emitir'); }}
               onChangeStatus={handleRequestStatusChange}
             />
           ) : activeTab === 'dashboard' ? (
@@ -734,10 +729,9 @@ function App() {
               quotes={quotes}
               events={events}
               commissions={commissions}
-              showCommissions={canViewCommissions(currentUser.id)}
               onNewQuote={handleStartNewQuote}
               onViewQuote={(id) => setViewingQuoteId(id)}
-              onNavigate={(tab) => setActiveTab(tab)}
+              onNavigate={(tab, section) => selectTab(tab, section)}
             />
           ) : activeTab === 'emitir' && editingQuote ? (
             <QuoteEditorView
@@ -745,14 +739,15 @@ function App() {
               companies={companies}
               clients={clients}
               products={products}
-              onCancel={() => setActiveTab('orcamentos')}
+              isExisting={quotes.some(q => q.id === editingQuote.id)}
+              onCancel={() => selectTab('orcamentos')}
               onSave={(savedQuote) => {
                 const exists = quotes.some(q => q.id === savedQuote.id);
                 const nextQuotes = exists
                   ? quotes.map(q => q.id === savedQuote.id ? savedQuote : q)
                   : [savedQuote, ...quotes];
                 updateQuotes(nextQuotes);
-                setEditingQuote(null); setActiveTab('orcamentos');
+                setEditingQuote(null); selectTab('orcamentos');
                 setViewingQuoteId(savedQuote.id);
                 showToast(`Orçamento ${savedQuote.number} emitido como Aguardando Aprovação!`);
               }}
@@ -763,7 +758,7 @@ function App() {
               companies={companies}
               onNewQuote={handleStartNewQuote}
               onViewQuote={(id) => setViewingQuoteId(id)}
-              onEditQuote={(q) => { setEditingQuote(JSON.parse(JSON.stringify(q))); setActiveTab('emitir'); }}
+              onEditQuote={(q) => { setEditingQuote(JSON.parse(JSON.stringify(q))); selectTab('emitir'); }}
               onDeleteQuote={(id) => {
                 updateQuotes(quotes.filter(q => q.id !== id));
                 showToast('Orçamento excluído.');
@@ -771,7 +766,8 @@ function App() {
               onChangeStatus={handleRequestStatusChange}
             />
           ) : activeTab === 'agenda' ? (
-            <AgendaView
+            <AgendaServices
+              initialSection={agendaSection}
               events={events}
               quotes={quotes}
               onSaveEvent={(evt) => {
@@ -781,7 +777,7 @@ function App() {
                 showToast('Compromisso salvo na agenda!');
               }}
               onUpdateEventStatus={(id, st) => {
-                updateEvents(events.map(e => e.id === id ? { ...e, status: st } : e));
+                updateEvents(events.map(e => e.id === id ? { ...e, status: st, ...(st === 'Concluído' ? { completedAt: new Date().toISOString() } : {}) } : e));
                 showToast('Status atualizado.');
               }}
               onDeleteEvent={(id) => {
@@ -818,7 +814,7 @@ function App() {
               }}
             />
           ) : activeTab === 'relatorios' ? (
-            <ReportsView quotes={quotes} companies={companies} calcTotal={(q) => calcQuoteTotals(q).total} />
+            canViewCommissions(currentUser.id) ? <ReportsView quotes={quotes} companies={companies} commissions={commissions} /> : <div role="alert" className="text-muted-foreground">Acesso aos Relatórios não permitido.</div>
           ) : !currentUser.isAdmin ? null : (
             <SettingsView
               currentUser={currentUser}
@@ -915,36 +911,14 @@ function LoginScreen({ onLogin }) {
 // =========================================================================
 // 6. PAINEL GERAL (DASHBOARD)
 // =========================================================================
-function DashboardView({ activeCompany, companies, quotes, events, commissions, showCommissions, onNewQuote, onViewQuote, onNavigate }) {
-  const awaitingCount = quotes.filter(q => q.status === 'Aguardando Aprovação').length;
-  const approvedCount = quotes.filter(q => q.status === 'Aprovado').length;
-  const finalizedCount = quotes.filter(q => q.status === 'Emitido NFe').length;
-  const totalEmitted = quotes
-    .filter(q => q.status !== 'Cancelado')
-    .reduce((acc, q) => acc + calcQuoteTotals(q).total, 0);
-
-  const recentQuotes = [...quotes]
-    .sort((a, b) => new Date(b.date) - new Date(a.date))
-    .slice(0, 5);
-
-  const finalizedQuotes = [...quotes]
-    .filter(q => q.status === 'Finalizado')
-    .sort((a, b) => new Date(b.date) - new Date(a.date))
-    .slice(0, 4);
-
-  const upcomingEvents = [...events]
-    .filter(e => e.status !== 'Concluído')
-    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
-    .slice(0, 4);
-
-  // Cálculo de comissões (somente visualização) sobre orçamentos fechados (Aprovado, Emitido NFe, Finalizado)
-  const closedQuotes = quotes.filter(q => ['Aprovado', 'Emitido NFe', 'Finalizado'].includes(q.status));
-  const commissionSummary = commissions.map(com => {
-    const sellerQuotes = closedQuotes.filter(q => (q.seller || '').toLowerCase().includes(com.seller.toLowerCase()));
-    const salesVolume = sellerQuotes.reduce((acc, q) => acc + calcQuoteTotals(q).total, 0);
-    const commissionValue = salesVolume * ((Number(com.rate) || 0) / 100);
-    return { ...com, count: sellerQuotes.length, salesVolume, commissionValue };
-  });
+function DashboardView({ companies, quotes: allQuotes, events, onNewQuote, onViewQuote, onNavigate }) {
+  const month = currentMonth();
+  const quotes = periodQuotes(allQuotes, month);
+  const totals = summary(quotes);
+  const recentQuotes = [...quotes].sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0,5);
+  const monthlyEvents = events.filter(e => (e.status === 'Concluído' ? e.completedAt || e.date : e.date)?.slice(0,7) === month);
+  const finalized = completedEvents(monthlyEvents, 3);
+  const upcomingEvents = [...monthlyEvents].filter(e => e.status !== 'Concluído').sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0,4);
 
   return (
     <div className="space-y-6">
@@ -959,27 +933,17 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
         </button>
       </div>
 
-      {/* 4 Cards Superiores */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div onClick={() => onNavigate('orcamentos')} className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs hover:border-amber-300 transition cursor-pointer">
-          <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Aguardando Aprovação</p>
-          <p className="text-3xl font-extrabold text-amber-500 mt-2.5">{awaitingCount}</p>
-        </div>
-
-        <div onClick={() => onNavigate('orcamentos')} className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs hover:border-emerald-300 transition cursor-pointer">
-          <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Aprovados</p>
-          <p className="text-3xl font-extrabold text-green-500 mt-2.5">{approvedCount}</p>
-        </div>
-
-        <div onClick={() => onNavigate('orcamentos')} className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs hover:border-blue-300 transition cursor-pointer">
-          <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Emitido NFe</p>
-          <p className="text-3xl font-extrabold text-emerald-800 mt-2.5">{finalizedCount}</p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
-          <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Valor Total Orçado</p>
-          <p className="text-2xl font-extrabold text-slate-800 mt-3">{formatBRL(totalEmitted)}</p>
-        </div>
+        {[
+          ['Aguardando Aprovação', totals.awaiting, 'text-amber-500'],
+          ['Aprovados', totals.approved, 'text-green-500'],
+          ['Emitido NFe', totals.emitted, 'text-emerald-800'],
+          ['Total Orçado', totals.total, 'text-slate-800'],
+        ].map(([label, value, color]) => <div key={label} onClick={() => onNavigate('orcamentos')} className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs cursor-pointer">
+          <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">{label}</p>
+          <p className={`text-3xl font-extrabold mt-2.5 ${color}`}>{value.count}</p>
+          <p className="text-sm font-semibold text-slate-600 mt-1">{formatBRL(value.value)}</p>
+        </div>)}
       </div>
 
       {/* Colunas Principais */}
@@ -998,7 +962,6 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
                   <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                     <th className="py-3 pr-3">Nº</th>
                     <th className="py-3 px-3">Cliente</th>
-                    <th className="py-3 px-3">Data</th>
                     <th className="py-3 px-3 text-right">Total</th>
                     <th className="py-3 pl-3 text-center">Status</th>
                   </tr>
@@ -1008,9 +971,8 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
                     const st = STATUS_STYLES[q.status] || STATUS_STYLES['Aguardando Aprovação'];
                     return (
                       <tr key={q.id} onClick={() => onViewQuote(q.id)} className="hover:bg-slate-50/90 transition cursor-pointer">
-                        <td className="py-3.5 pr-3 font-semibold text-slate-800 whitespace-nowrap">{q.number}<CompanyTag companies={companies} companyId={q.companyId} /></td>
+                        <td className="py-3.5 pr-3 font-semibold text-slate-800 whitespace-nowrap">{quoteLabel(q)}<CompanyTag companies={companies} companyId={q.companyId} /></td>
                         <td className="py-3.5 px-3 font-medium text-slate-800 truncate max-w-[200px]">{q.clientName}</td>
-                        <td className="py-3.5 px-3 text-xs text-slate-500 whitespace-nowrap">{formatDateTime(q.date)}</td>
                         <td className="py-3.5 px-3 font-semibold text-slate-800 text-right whitespace-nowrap">{formatBRL(calcQuoteTotals(q).total)}</td>
                         <td className="py-3.5 pl-3 text-center whitespace-nowrap">
                           <span className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${st.badge}`}>
@@ -1026,34 +988,7 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
             </div>
           </div>
 
-          {/* Comissões Comerciais (somente usuários autorizados) */}
-          {showCommissions && <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">Comissões Comerciais</h2>
-                <p className="text-xs text-slate-500 mt-0.5">Cálculo automático sobre propostas aprovadas, emitidas NFe e finalizadas.</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {commissionSummary.map(item => (
-                <div key={item.id} className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/60 flex items-center justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-800 text-sm">{item.seller}</span>
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-[#9B2C2C]">{item.rate}%</span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-1">
-                      {item.count} {item.count === 1 ? 'venda fechada' : 'vendas fechadas'} ({formatBRL(item.salesVolume)})
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="block text-[10px] font-bold uppercase text-slate-400">Comissão</span>
-                    <span className="text-base font-extrabold text-emerald-600">{formatBRL(item.commissionValue)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>}
+
         </div>
 
         {/* COLUNA DIREITA: Próximos Compromissos + Finalizados logo abaixo */}
@@ -1077,7 +1012,7 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-700">{ev.type}</span>
                       <span className="text-xs font-semibold text-slate-500">{formatDateOnly(ev.date)} • {ev.time}</span>
                     </div>
-                    <p className="text-sm font-semibold text-slate-800 leading-snug">{ev.title}</p>
+                    <p className="text-sm font-semibold text-slate-800 leading-snug">{serviceReference(ev.title)}</p>
                     <p className="text-xs text-slate-500 mt-1 truncate">{ev.client}</p>
                   </div>
                 ))}
@@ -1089,25 +1024,27 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
           <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
             <div className="mb-4">
               <h2 className="text-base font-bold text-slate-900">Serviços finalizados</h2>
-              <button onClick={() => onNavigate('orcamentos')} className="text-xs font-medium text-[#9B2C2C] hover:underline mt-0.5">Ver todos</button>
+              <button onClick={() => onNavigate('agenda', 'concluidos')} className="text-xs font-medium text-[#9B2C2C] hover:underline mt-0.5">Ver todos</button>
             </div>
 
-            {finalizedQuotes.length === 0 ? (
+            {finalized.length === 0 ? (
               <div className="py-8 text-center">
                 <p className="text-sm text-slate-400">Nenhum serviço finalizado ainda.</p>
               </div>
             ) : (
               <div className="space-y-3">
-                {finalizedQuotes.map(q => (
-                  <div key={q.id} onClick={() => onViewQuote(q.id)} className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 hover:border-blue-300 transition cursor-pointer">
+                {finalized.map(ev => {
+                  const q = allQuotes.find(q => q.number === ev.quoteNumber);
+                  return (
+                  <div key={ev.id} onClick={() => q ? onViewQuote(q.id) : onNavigate('agenda', 'concluidos')} className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 hover:border-blue-300 transition cursor-pointer">
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-700">Finalizado</span>
-                      <span className="text-xs font-bold text-slate-700">{formatBRL(calcQuoteTotals(q).total)}</span>
+                      <span className="text-xs font-bold text-slate-700">{q ? formatBRL(calcQuoteTotals(q).total) : '—'}</span>
                     </div>
-                    <p className="text-sm font-semibold text-slate-800 leading-snug">{q.number} — {q.clientName}</p>
-                    <p className="text-xs text-slate-500 mt-1 truncate">{q.obra || formatDateOnly(q.date)}</p>
+                    <p className="text-sm font-semibold text-slate-800 leading-snug">{serviceReference(ev.title)} — {ev.client}</p>
+                    <p className="text-xs text-slate-500 mt-1 truncate">{ev.quoteNumber || 'Sem orçamento'} • {formatDateOnly(ev.completedAt || ev.date)}</p>
                   </div>
-                ))}
+                ); })}
               </div>
             )}
           </div>
@@ -1120,9 +1057,14 @@ function DashboardView({ activeCompany, companies, quotes, events, commissions, 
 // =========================================================================
 // 7. EMITIR / EDITAR ORÇAMENTO
 // =========================================================================
-function QuoteEditorView({ initialQuote, companies, clients, products, onCancel, onSave }) {
+function QuoteEditorView({ initialQuote, companies, clients, products, isExisting, onCancel, onSave }) {
   const [form, setForm] = useState(() => ({ ...initialQuote, ...deliveryFields(initialQuote),
     seller: initialQuote.seller === 'Carol' ? '' : initialQuote.seller,
+    fabricationDeadline: numericDays(deliveryFields(initialQuote).fabricationDeadline),
+    installationDeadline: numericDays(deliveryFields(initialQuote).installationDeadline),
+    validityDays: initialQuote.validityDays ?? numericDays(initialQuote.validity || ''),
+    negotiatedTotal: initialQuote.negotiatedTotal ?? '',
+    commercialDescription: initialQuote.commercialDescription || '',
     paymentDays: initialQuote.paymentDays ?? (/^\d+\s*(DDL|dias)?$/i.test(initialQuote.paymentCondition || '') ? initialQuote.paymentCondition.match(/^\d+/)?.[0] || '' : ''),
   }));
   const [clientSearch, setClientSearch] = useState(initialQuote.clientName || '');
@@ -1210,13 +1152,16 @@ function QuoteEditorView({ initialQuote, companies, clients, products, onCancel,
       unitPrice: parseFloat(String(it.unitPrice).replace(',', '.')) || 0,
       laborPrice: parseFloat(String(it.laborPrice).replace(',', '.')) || 0
     }));
-    onSave({
+    const next = {
       ...form,
       status: 'Aguardando Aprovação',
       paymentCondition: formatPaymentDays(form.paymentDays) || form.paymentCondition || '',
       deliveryDeadline: formatDelivery(form),
+      validity: withDays(form.validityDays),
+      negotiatedTotal: form.negotiatedTotal === '' ? '' : Number(form.negotiatedTotal),
       items: normalizedItems
-    });
+    };
+    onSave(revisedQuote(initialQuote, next, isExisting));
   };
 
   return (
@@ -1539,6 +1484,13 @@ function QuoteEditorView({ initialQuote, companies, clients, products, onCancel,
         </div>
       </div>
 
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div><label htmlFor="negotiated-total" className="block text-xs font-semibold text-muted-foreground mb-1">Valor negociado da proposta (R$)</label>
+          <input id="negotiated-total" type="number" min="0" step="0.01" value={form.negotiatedTotal} onChange={e => updateField('negotiatedTotal', e.target.value)} placeholder={String(totals.material + totals.labor)} className="w-full px-3 py-2 border border-input rounded-lg text-sm" />
+        </div>
+        {form.revisions?.length > 0 && <p className="text-sm text-muted-foreground self-center">Revisão {form.revisions.length}</p>}
+      </div>
+
       {/* 3. CONDIÇÕES COMERCIAIS E MATRIZ */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
         <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-2.5">
@@ -1557,18 +1509,20 @@ function QuoteEditorView({ initialQuote, companies, clients, products, onCancel,
           </div>
           <div>
             <label className="block text-xs font-semibold text-muted-foreground mb-1">Fabricação</label>
-            <input aria-label="Fabricação" type="text" value={form.fabricationDeadline} onChange={(e) => updateField('fabricationDeadline', e.target.value)} className="w-full px-3 py-2 border border-input rounded-lg text-sm" />
+            <input aria-label="Fabricação" type="number" min="0" step="1" value={form.fabricationDeadline} onChange={(e) => updateField('fabricationDeadline', e.target.value)} className="w-full px-3 py-2 border border-input rounded-lg text-sm" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-muted-foreground mb-1">Instalação</label>
-            <input aria-label="Instalação" type="text" value={form.installationDeadline} onChange={(e) => updateField('installationDeadline', e.target.value)} className="w-full px-3 py-2 border border-input rounded-lg text-sm" />
+            <input aria-label="Instalação" type="number" min="0" step="1" value={form.installationDeadline} onChange={(e) => updateField('installationDeadline', e.target.value)} className="w-full px-3 py-2 border border-input rounded-lg text-sm" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Validade da Proposta</label>
-            <input type="text" value={form.validity} onChange={(e) => updateField('validity', e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            <input aria-label="Validade da Proposta" type="number" min="0" step="1" value={form.validityDays} onChange={(e) => updateField('validityDays', e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
           </div>
         </div>
 
+
+        <div><label htmlFor="commercial-description" className="block text-xs font-semibold text-muted-foreground mb-1">Descrição das condições comerciais</label><textarea id="commercial-description" rows="3" value={form.commercialDescription} onChange={e => updateField('commercialDescription', e.target.value)} className="w-full border border-input rounded-lg px-3 py-2 text-sm" /></div>
 
         <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-left border-collapse text-xs">
@@ -1844,12 +1798,12 @@ function QuotePrintView({ quote, companies, onBack, onEdit, onChangeStatus }) {
 
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <h3 className="text-xl font-extrabold text-slate-900">Proposta nº {quote.number}</h3>
+            <h3 className="text-xl font-extrabold text-slate-900">Proposta nº {quoteLabel(quote)}</h3>
             {quote.obra && <p className="text-sm font-bold text-[#9B2C2C] uppercase mt-0.5">OBRA: {quote.obra}</p>}
           </div>
           <div className="text-right text-xs text-slate-500 space-y-0.5">
             <p><strong className="text-slate-700">Emissão:</strong> {formatDateOnly(quote.date)}</p>
-            <p><strong className="text-slate-700">Validade:</strong> {quote.validity}</p>
+            <p><strong className="text-slate-700">Validade da proposta:</strong> {withDays(quote.validity || '')}</p>
             <p><strong className="text-slate-700">Status:</strong> {quote.status}</p>
           </div>
         </div>
@@ -1865,13 +1819,14 @@ function QuotePrintView({ quote, companies, onBack, onEdit, onChangeStatus }) {
           <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-1">
             <p className="text-[10px] font-bold uppercase text-slate-400">Emissão</p>
             <p><strong>Vendedor:</strong> {quote.seller || '-'}</p>
-            <p><strong>Prazo de Entrega:</strong> {formatDelivery(quote)}</p>
+            <p>{formatDelivery(quote)}</p>
             <p><strong>Pagamento:</strong> {quote.paymentCondition}</p>
             {quote.contactPhone && <p><strong>Telefone:</strong> {quote.contactPhone}</p>}
           </div>
         </div>
 
         <p className="text-xs sm:text-sm text-slate-700 italic">"{quote.introText}"</p>
+        {quote.commercialDescription && <p className="text-sm whitespace-pre-line"><strong>Condições comerciais:</strong> {quote.commercialDescription}</p>}
 
         <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-left border-collapse text-xs">
@@ -1912,6 +1867,7 @@ function QuotePrintView({ quote, companies, onBack, onEdit, onChangeStatus }) {
             <span>Subtotal Mão de Obra:</span>
             <span className="font-semibold">{formatBRL(totals.labor)}</span>
           </div>
+          {Math.abs(totals.total - totals.material - totals.labor) >= 0.005 && <div className="w-full sm:w-80 flex justify-between text-xs px-3"><span>Ajuste de negociação:</span><span>{formatBRL(totals.total - totals.material - totals.labor)}</span></div>}
           <div className="w-full sm:w-80 bg-[#9B2C2C] text-white rounded-xl px-4 py-3 flex items-center justify-between">
             <span className="text-sm font-bold">Total</span>
             <span className="text-lg font-extrabold">{formatBRL(totals.total)}</span>
@@ -1954,124 +1910,6 @@ function QuotePrintView({ quote, companies, onBack, onEdit, onChangeStatus }) {
 // =========================================================================
 // 11. AGENDA & SERVIÇOS (EM LINHAS E COLUNAS)
 // =========================================================================
-function AgendaView({ events, quotes, onSaveEvent, onUpdateEventStatus, onDeleteEvent }) {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState({ id: '', date: '2026-11-22', time: '08:00', type: 'Instalação', title: '', client: '', quoteNumber: '', status: 'Agendado' });
-
-  const openNew = () => {
-    setForm({ id: 'ev-' + Date.now(), date: '2026-11-22', time: '08:00', type: 'Instalação', title: '', client: '', quoteNumber: '', status: 'Agendado' });
-    setModalOpen(true);
-  };
-
-  const sorted = [...events].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Agenda & Serviços</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Cronograma de entregas, instalações, medições e manutenções.</p>
-        </div>
-        <button onClick={openNew} className="bg-[#9B2C2C] hover:bg-[#822020] text-white text-sm font-semibold px-4 py-2 rounded-xl flex items-center gap-2">
-          <Icon name="plus" className="w-4 h-4" />
-          <span>Novo evento</span>
-        </button>
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <th className="py-3.5 px-5">Data / Hora</th>
-                <th className="py-3.5 px-4">Tipo</th>
-                <th className="py-3.5 px-4">Descrição do Serviço</th>
-                <th className="py-3.5 px-4">Cliente / Obra</th>
-                <th className="py-3.5 px-4">Orçamento</th>
-                <th className="py-3.5 px-4 text-center">Status</th>
-                <th className="py-3.5 px-5 text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {sorted.length === 0 ? (
-                <tr><td colspan="7" className="py-10 text-center text-slate-400">Nenhum evento agendado.</td></tr>
-              ) : sorted.map(ev => (
-                <tr key={ev.id} className="hover:bg-slate-50/80">
-                  <td className="py-3.5 px-5 font-semibold text-slate-800 whitespace-nowrap">{formatDateOnly(ev.date)} • {ev.time}</td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700">{ev.type}</span>
-                  </td>
-                  <td className="py-3.5 px-4 font-medium text-slate-800">{ev.title}</td>
-                  <td className="py-3.5 px-4 text-slate-600">{ev.client}</td>
-                  <td className="py-3.5 px-4 font-bold text-[#9B2C2C] whitespace-nowrap">{ev.quoteNumber || '-'}</td>
-                  <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                    <select
-                      value={ev.status}
-                      onChange={(e) => onUpdateEventStatus(ev.id, e.target.value)}
-                      className="text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1 font-semibold text-slate-700 cursor-pointer"
-                    >
-                      <option value="Agendado">Agendado</option>
-                      <option value="Em Andamento">Em Andamento</option>
-                      <option value="Concluído">Concluído</option>
-                    </select>
-                  </td>
-                  <td className="py-3.5 px-5 text-right">
-                    <button onClick={() => onDeleteEvent(ev.id)} className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
-                      <Icon name="trash" className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {modalOpen && (
-        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={(e) => { e.preventDefault(); onSaveEvent(form); setModalOpen(false); }} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-lg font-bold text-slate-900">Novo Evento na Agenda</h3>
-              <button type="button" onClick={() => setModalOpen(false)}><Icon name="x" className="w-5 h-5 text-slate-400" /></button>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Data *</label>
-                <input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Horário *</label>
-                <input type="time" required value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Tipo</label>
-              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white">
-                <option value="Instalação">Instalação</option>
-                <option value="Entrega">Entrega</option>
-                <option value="Medição">Medição</option>
-                <option value="Manutenção">Manutenção</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Descrição *</label>
-              <input type="text" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Cliente *</label>
-              <input type="text" required value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
-            </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-              <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-sm">Cancelar</button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-[#9B2C2C] text-white text-sm font-semibold">Salvar</button>
-            </div>
-          </form>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // =========================================================================
 // 12. CLIENTES
 // =========================================================================

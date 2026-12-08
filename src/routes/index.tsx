@@ -3,6 +3,7 @@ import { ClientOnly } from "@tanstack/react-router";
 import SerconferApp from "@/components/serconfer/SerconferApp";
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): { tab?: string } => typeof search['tab'] === "string" ? { tab: search['tab'] } : {},
   head: () => ({
     meta: [
       { title: "Grupo Serconfer — Gestão de Propostas" },
@@ -13,9 +14,10 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: () => (
-    <ClientOnly fallback={null}>
-      <SerconferApp />
-    </ClientOnly>
-  ),
+  component: IndexPage,
 });
+
+function IndexPage() {
+  const { tab } = Route.useSearch();
+  return <ClientOnly fallback={null}><SerconferApp initialTab={tab || "dashboard"} /></ClientOnly>;
+}
