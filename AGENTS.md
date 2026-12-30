@@ -35,7 +35,8 @@ use the editor.
 - Usernames/passwords map to auth email/password via `credentials.ts`; why: auth needs email + 6+ char passwords. Public signup is disabled.
 - Commission visibility uses immutable account IDs in a restrictive SELECT policy and the shared quote rules module; why: hiding a section alone does not protect financial data or survive username changes.
 - Quote commercial fields are normalized by quoteRules with legacy delivery fallback; why: separate deadlines and numeric payment entry must not erase existing proposals.
-- Report and quote PDFs are generated in the browser with lazy-loaded jsPDF tables from the current data; why: downloads must match what is on screen without capturing navigation, browser chrome, or the platform badge.
+- Report PDFs are generated in the browser with lazy-loaded jsPDF tables from the current data; why: downloads must match what is on screen without capturing navigation or browser chrome.
+- The quote document is exported through the browser print dialog with the page isolated to `#print-area`; why: the on-screen proposal layout must be preserved and the platform badge must not print.
 - Shared quoteRules computes negotiated totals, revision history, period summaries and completed event ordering; why: dashboard, documents and reports must use the same financial and date rules.
 - The reports leaf route gates its content using the trusted signed-in account ID, with the database restricting commission reads; why: direct navigation must not bypass the menu restriction.
 - AgendaServices separates completed events from active events and records completion timestamps; why: read-only completion status and dashboard ordering must reflect actual agenda activity.

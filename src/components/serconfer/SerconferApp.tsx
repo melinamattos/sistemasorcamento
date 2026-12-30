@@ -8,7 +8,6 @@ import { UsersCard } from "./UsersCard";
 import { ReportsView, DatabaseCard } from "./ReportsCosts";
 import { Button } from "@/components/ui/button";
 import { canViewCommissions, SELLERS, deliveryFields, formatDelivery, formatPaymentDays, withDays, numericDays, quoteTotals, revisedQuote, quoteLabel, periodQuotes, currentMonth, summary, completedEvents, serviceReference } from "./quoteRules";
-import { downloadQuotePdf } from "./quotePdf";
 
 
 const INITIAL_COMPANIES = [
@@ -1133,10 +1132,34 @@ function QuoteEditorView({ initialQuote, companies, clients, products, isExistin
 
   const toggleResp = (idx, key) => {
     setForm(prev => {
-      const next = [...prev.responsibilities];
+      const next = [...(prev.responsibilities || [])];
       next[idx] = { ...next[idx], [key]: !next[idx][key] };
       return { ...prev, responsibilities: next };
     });
+  };
+
+  const renumberResp = (list) => list.map((r, i) => ({ ...r, code: String(i + 1).padStart(2, '0') }));
+
+  const updateResp = (idx, field, value) => {
+    setForm(prev => {
+      const next = [...(prev.responsibilities || [])];
+      next[idx] = { ...next[idx], [field]: value };
+      return { ...prev, responsibilities: next };
+    });
+  };
+
+  const addResponsibility = () => {
+    setForm(prev => ({
+      ...prev,
+      responsibilities: renumberResp([...(prev.responsibilities || []), { code: '', description: '', contratada: false, contratante: false }])
+    }));
+  };
+
+  const removeResponsibility = (idx) => {
+    setForm(prev => ({
+      ...prev,
+      responsibilities: renumberResp((prev.responsibilities || []).filter((_, i) => i !== idx))
+    }));
   };
 
   const totals = calcQuoteTotals(form);
@@ -1525,31 +1548,53 @@ function QuoteEditorView({ initialQuote, companies, clients, products, isExistin
 
         <div><label htmlFor="commercial-description" className="block text-xs font-semibold text-muted-foreground mb-1">Descrição das condições comerciais</label><textarea id="commercial-description" rows="3" value={form.commercialDescription} onChange={e => updateField('commercialDescription', e.target.value)} className="w-full border border-input rounded-lg px-3 py-2 text-sm" /></div>
 
-        <div className="overflow-x-auto border border-slate-200 rounded-xl">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-100 text-slate-700 font-bold uppercase">
-                <th className="py-2 px-3 w-12">Item</th>
-                <th className="py-2 px-3">Descrição</th>
-                <th className="py-2 px-3 text-center w-24">Contratada</th>
-                <th className="py-2 px-3 text-center w-24">Contratante</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {form.responsibilities.map((r, rIdx) => (
-                <tr key={r.code}>
-                  <td className="py-1.5 px-3 text-slate-500 font-semibold">{r.code}</td>
-                  <td className="py-1.5 px-3 text-slate-800">{r.description}</td>
-                  <td className="py-1.5 px-3 text-center">
-                    <input type="checkbox" checked={r.contratada} onChange={() => toggleResp(rIdx, 'contratada')} className="accent-[#9B2C2C]" />
-                  </td>
-                  <td className="py-1.5 px-3 text-center">
-                    <input type="checkbox" checked={r.contratante} onChange={() => toggleResp(rIdx, 'contratante')} className="accent-[#9B2C2C]" />
-                  </td>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <label className="block text-xs font-semibold text-muted-foreground">Responsabilidades — Contratada / Contratante</label>
+            <button type="button" onClick={addResponsibility} className="inline-flex items-center gap-1 text-xs font-semibold text-[#9B2C2C] hover:underline">
+              <Icon name="plus" className="w-3.5 h-3.5" /> Adicionar item
+            </button>
+          </div>
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 font-bold uppercase">
+                  <th className="py-2 px-3 w-12">Item</th>
+                  <th className="py-2 px-3">Descrição</th>
+                  <th className="py-2 px-3 text-center w-24">Contratada</th>
+                  <th className="py-2 px-3 text-center w-24">Contratante</th>
+                  <th className="py-2 px-3 text-center w-12"></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {(form.responsibilities || []).map((r, rIdx) => (
+                  <tr key={rIdx}>
+                    <td className="py-1.5 px-3 text-slate-500 font-semibold align-top">{r.code}</td>
+                    <td className="py-1.5 px-3">
+                      <textarea
+                        rows="2"
+                        aria-label={`Descrição do item ${r.code}`}
+                        value={r.description}
+                        onChange={(e) => updateResp(rIdx, 'description', e.target.value)}
+                        className="w-full px-2 py-1.5 border border-slate-300 bg-white rounded-lg text-sm"
+                      />
+                    </td>
+                    <td className="py-1.5 px-3 text-center align-top">
+                      <input type="checkbox" checked={r.contratada} onChange={() => toggleResp(rIdx, 'contratada')} className="accent-[#9B2C2C]" />
+                    </td>
+                    <td className="py-1.5 px-3 text-center align-top">
+                      <input type="checkbox" checked={r.contratante} onChange={() => toggleResp(rIdx, 'contratante')} className="accent-[#9B2C2C]" />
+                    </td>
+                    <td className="py-1.5 px-3 text-center align-top">
+                      <button type="button" onClick={() => removeResponsibility(rIdx)} title="Remover item" className="text-rose-600 hover:underline">
+                        <Icon name="trash" className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </form>
@@ -1677,7 +1722,7 @@ function QuotesListView({ quotes, companies, onNewQuote, onViewQuote, onEditQuot
                     </td>
                     <td className="py-4 px-5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
-                        <button onClick={() => onViewQuote(q.id)} title="Visualizar / Baixar PDF" className="p-2 rounded-lg text-slate-500 hover:text-[#9B2C2C] hover:bg-red-50">
+                        <button onClick={() => onViewQuote(q.id)} title="Visualizar / Imprimir" className="p-2 rounded-lg text-slate-500 hover:text-[#9B2C2C] hover:bg-red-50">
                           <Icon name="printer" className="w-4 h-4" />
                         </button>
                         <button onClick={() => onEditQuote(q)} title="Editar" className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50">
@@ -1774,9 +1819,9 @@ function QuotePrintView({ quote, companies, onBack, onEdit, onChangeStatus }) {
             <span>Editar</span>
           </button>
 
-          <button onClick={() => void downloadQuotePdf(quote, comp, quote.responsibilities || DEFAULT_RESPONSIBILITIES)} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#9B2C2C] hover:bg-[#822020] text-white text-sm font-semibold">
-            <Icon name="fileText" className="w-4 h-4" />
-            <span>Baixar PDF</span>
+          <button onClick={() => window.print()} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#9B2C2C] hover:bg-[#822020] text-white text-sm font-semibold">
+            <Icon name="printer" className="w-4 h-4" />
+            <span>Imprimir / Salvar PDF</span>
           </button>
         </div>
       </div>
