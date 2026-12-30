@@ -8,6 +8,7 @@ import { UsersCard } from "./UsersCard";
 import { ReportsView, DatabaseCard } from "./ReportsCosts";
 import { Button } from "@/components/ui/button";
 import { canViewCommissions, SELLERS, deliveryFields, formatDelivery, formatPaymentDays, withDays, numericDays, quoteTotals, revisedQuote, quoteLabel, periodQuotes, currentMonth, summary, completedEvents, serviceReference } from "./quoteRules";
+import { downloadQuotePdf } from "./quotePdf";
 
 
 const INITIAL_COMPANIES = [
@@ -1676,7 +1677,7 @@ function QuotesListView({ quotes, companies, onNewQuote, onViewQuote, onEditQuot
                     </td>
                     <td className="py-4 px-5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
-                        <button onClick={() => onViewQuote(q.id)} title="Visualizar / Imprimir" className="p-2 rounded-lg text-slate-500 hover:text-[#9B2C2C] hover:bg-red-50">
+                        <button onClick={() => onViewQuote(q.id)} title="Visualizar / Baixar PDF" className="p-2 rounded-lg text-slate-500 hover:text-[#9B2C2C] hover:bg-red-50">
                           <Icon name="printer" className="w-4 h-4" />
                         </button>
                         <button onClick={() => onEditQuote(q)} title="Editar" className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50">
@@ -1773,9 +1774,9 @@ function QuotePrintView({ quote, companies, onBack, onEdit, onChangeStatus }) {
             <span>Editar</span>
           </button>
 
-          <button onClick={() => window.print()} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#9B2C2C] hover:bg-[#822020] text-white text-sm font-semibold">
-            <Icon name="printer" className="w-4 h-4" />
-            <span>Imprimir / Salvar PDF</span>
+          <button onClick={() => void downloadQuotePdf(quote, comp, quote.responsibilities || DEFAULT_RESPONSIBILITIES)} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#9B2C2C] hover:bg-[#822020] text-white text-sm font-semibold">
+            <Icon name="fileText" className="w-4 h-4" />
+            <span>Baixar PDF</span>
           </button>
         </div>
       </div>
